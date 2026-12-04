@@ -29,7 +29,7 @@ The original landing and blog layouts are retained. During browser checks, verif
 
 ## API key requests
 
-Visitors ask for a Resolvio API key in a dialog over the landing page. They leave an email address, a Telegram handle, or both, plus an optional note on what they will build. No key is issued automatically; the team follows up by hand. The dialog is opened from the docs quick start, the closing call to action, and the footer.
+Visitors ask for a Resolvio API key in a dialog over the landing page. They leave an email address, a Telegram handle, or both, plus an optional note on what they will build. No key is issued automatically; the team follows up by hand. The public API works without a key, so the entry points stay low-key: a line under the curl example in the docs quick start ("Hitting rate limits? Request an API key.") and a small footnote under the footer copyright ("Need higher limits? Request an API key."). There is no button in the closing call to action and nothing in the header.
 
 The dialog has its own URL, `/request-api-key`, which the API gateway links to from its 429 responses. It is a child route of `/` (`src/App.tsx`), so the landing page stays mounted while the dialog opens and closes:
 
