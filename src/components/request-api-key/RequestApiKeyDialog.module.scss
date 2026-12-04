@@ -262,6 +262,29 @@
   }
 }
 
+// Google allows hiding the floating reCAPTCHA badge only when this notice is shown
+// in the user flow. The badge exists only after the dialog loads reCAPTCHA, and the
+// notice renders whenever a site key is configured, so the two always go together.
+.recaptchaNotice {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover {
+      color: var(--text-secondary);
+    }
+  }
+}
+
+:global(.grecaptcha-badge) {
+  visibility: hidden;
+}
+
 // ─── Success ──────────────────────────────────────────────────────────────────
 
 .success {

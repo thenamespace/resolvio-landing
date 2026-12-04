@@ -67,3 +67,9 @@ test('the deep link stays in the sitemap', async () => {
   const sitemap = await readFile(new URL('../public/sitemap.xml', import.meta.url), 'utf8')
   assert.match(sitemap, /<loc>https:\/\/resolvio\.xyz\/request-api-key<\/loc>/)
 })
+
+test('prerendered pages never include the reCAPTCHA script (it loads when the dialog opens)', () => {
+  for (const url of ['/', '/request-api-key', '/blog', '/privacy']) {
+    assert.doesNotMatch(entry.render(url), /recaptcha\/api\.js|grecaptcha/, url)
+  }
+})

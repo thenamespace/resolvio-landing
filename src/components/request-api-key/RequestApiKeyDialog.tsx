@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2, KeyRound, X } from 'lucide-react'
 import { Button } from '../ui/Button'
@@ -10,12 +10,15 @@ import {
   type ApiKeyRequestErrors,
 } from '../../utils/api-key-request'
 import { cx } from '../../utils/cx'
+import { RECAPTCHA_SITE_KEY, getRecaptchaToken, loadRecaptcha } from '../../utils/recaptcha'
 import type { RequestApiKeyState } from '../../data/request-api-key'
 import styles from './RequestApiKeyDialog.module.scss'
 
 type Status = 'idle' | 'submitting' | 'success' | 'error'
 
 const GENERIC_ERROR = 'We could not send your request. Please try again in a moment.'
+const RECAPTCHA_LOAD_ERROR =
+  'The reCAPTCHA spam check could not load. Check your connection or allow www.google.com in your content blocker, then try again.'
 
 /**
  * The API key request form as a modal dialog. Rendered by the /request-api-key route
@@ -53,6 +56,16 @@ export function RequestApiKeyDialog() {
 
   useModalDialog(dialogRef, close, emailRef)
 
+  // Load reCAPTCHA only once the dialog is open in the browser (effects do not run
+  // during SSR/prerender). A failure here surfaces when the form is submitted.
+  useEffect(() => {
+    if (RECAPTCHA_SITE_KEY) {
+      loadRecaptcha(RECAPTCHA_SITE_KEY).catch(() => {})
+    } else if (import.meta.env.DEV) {
+      console.warn('[request-api-key] VITE_RECAPTCHA_SITE_KEY is not set; the API will reject submissions.')
+    }
+  }, [])
+
   const focusFirstError = (found: ApiKeyRequestErrors) => {
     if (found.email || found.contact) emailRef.current?.focus()
     else if (found.telegram) telegramRef.current?.focus()
@@ -74,11 +87,24 @@ export function RequestApiKeyDialog() {
     setErrors({})
     setMessage('')
     setStatus('submitting')
+
+    // Without a site key no token is sent and the server's error is shown below.
+    let recaptchaToken: string | undefined
+    if (RECAPTCHA_SITE_KEY) {
+      try {
+        recaptchaToken = await getRecaptchaToken(RECAPTCHA_SITE_KEY)
+      } catch {
+        setStatus('error')
+        setMessage(RECAPTCHA_LOAD_ERROR)
+        return
+      }
+    }
+
     try {
       const response = await fetch('/api/request-api-key', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...result.value, website }),
+        body: JSON.stringify({ ...result.value, website, recaptchaToken }),
       })
       const body = (await response.json().catch(() => null)) as
         | { ok?: boolean; error?: string; fields?: ApiKeyRequestErrors }
@@ -99,7 +125,9 @@ export function RequestApiKeyDialog() {
       setMessage(
         response.status === 429
           ? 'Too many requests from your network. Please try again later.'
-          : GENERIC_ERROR,
+          : [400, 403, 503].includes(response.status) && typeof body?.error === 'string' && body.error
+            ? body.error
+            : GENERIC_ERROR,
       )
     } catch {
       setStatus('error')
@@ -279,6 +307,15 @@ export function RequestApiKeyDialog() {
                   <a href="/privacy">Privacy Policy</a>.
                 </p>
               </div>
+
+              {/* Required when the reCAPTCHA badge is hidden (see .recaptchaNotice in the SCSS). */}
+              {RECAPTCHA_SITE_KEY && (
+                <p className={styles.recaptchaNotice}>
+                  This site is protected by reCAPTCHA and the Google{' '}
+                  <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a> and{' '}
+                  <a href="https://policies.google.com/terms" target="_blank" rel="noreferrer">Terms of Service</a> apply.
+                </p>
+              )}
             </form>
           )}
         </div>
