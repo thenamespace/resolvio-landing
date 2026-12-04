@@ -4,6 +4,7 @@ import logo from '../assets/logo.svg'
 import logoWhite from '../assets/logo-w.svg'
 import styles from './Footer.module.scss'
 import { useTheme } from '../hooks/useTheme'
+import { REQUEST_API_KEY_PATH } from '../data/request-api-key'
 
 const PRODUCT_LINKS = [
   { label: 'Resolvio Playground',     href: '#playground' },
@@ -17,6 +18,7 @@ const PRODUCT_LINKS = [
 
 const RESOURCE_LINKS = [
   { label: 'Blog',           href: '/blog'                                      },
+  { label: 'Request an API key', href: REQUEST_API_KEY_PATH, sameTab: true },
   { label: 'Resolvio Docs',  href: 'https://docs.namespace.ninja/user-guide/resolvio'         },
   { label: 'Resolvio Repo',  href: 'https://github.com/thenamespace/resolvio'  },
   { label: 'Subname Docs',   href: 'https://docs.namespace.ninja'              },
@@ -80,7 +82,9 @@ export const Footer = () => {
             <p className={styles.colHeading}>Resources</p>
             <nav className={styles.links}>
               {RESOURCE_LINKS.map((l) => (
-                <a key={l.label} href={l.href} className={styles.link} target="_blank" rel="noreferrer">{l.label}</a>
+                'sameTab' in l
+                  ? <a key={l.label} href={l.href} className={styles.link}>{l.label}</a>
+                  : <a key={l.label} href={l.href} className={styles.link} target="_blank" rel="noreferrer">{l.label}</a>
               ))}
             </nav>
           </div>

@@ -3,6 +3,7 @@ import { Copy, Terminal, Rocket, BookOpen, Bot, FileJson, Puzzle, FileText, User
 import { Button } from '../components/ui/Button'
 import styles from './DevDocs.module.scss'
 import { RESOLVIO_API, RESOLVIO_DOCS } from '../constants/api'
+import { REQUEST_API_KEY_PATH } from '../data/request-api-key'
 
 const QUICK_STEPS = [
   {
@@ -235,6 +236,10 @@ export const DevDocs = () => {
                     <code>{CURL_COMMAND}</code>
                   </div>
                 </div>
+                <p className={styles.keyNote}>
+                  Need a dedicated key for your project?{' '}
+                  <a href={REQUEST_API_KEY_PATH} className={styles.keyLink}>Request an API key →</a>
+                </p>
               </div>
             </div>
 
