@@ -29,7 +29,13 @@ The original landing and blog layouts are retained. During browser checks, verif
 
 ## API key requests
 
-`/request-api-key` is a prerendered page where visitors ask for a Resolvio API key. They leave an email address, a Telegram handle, or both, plus an optional note on what they will build. No key is issued automatically; the team follows up by hand. The page is linked from the docs quick start, the closing call to action, and the footer.
+Visitors ask for a Resolvio API key in a dialog over the landing page. They leave an email address, a Telegram handle, or both, plus an optional note on what they will build. No key is issued automatically; the team follows up by hand. The dialog is opened from the docs quick start, the closing call to action, and the footer.
+
+The dialog has its own URL, `/request-api-key`, which the API gateway links to from its 429 responses. It is a child route of `/` (`src/App.tsx`), so the landing page stays mounted while the dialog opens and closes:
+
+- Visiting `/request-api-key` directly renders the landing page with the dialog open. It is prerendered with its own title, description, and canonical URL, and stays in the sitemap.
+- Links push `/request-api-key` without a reload. Closing the dialog (close button, Escape, backdrop) goes back one history entry when it was opened from `/`, and otherwise replaces the entry with `/`. Back and forward open and close it.
+- From blog and legal pages the footer link opens the landing page at the top with the dialog open.
 
 The form posts JSON to the Vercel function `api/request-api-key.ts`, which forwards each request to a private Discord channel:
 
