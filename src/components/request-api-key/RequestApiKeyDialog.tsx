@@ -1,24 +1,43 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { CheckCircle2, KeyRound } from 'lucide-react'
-import { Button } from '../components/ui/Button'
-import { useSEO } from '../hooks/useSEO'
-import { RESOLVIO_DOCS } from '../constants/api'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { CheckCircle2, KeyRound, X } from 'lucide-react'
+import { Button } from '../ui/Button'
+import { RESOLVIO_DOCS } from '../../constants/api'
+import { useModalDialog } from '../../hooks/useModalDialog'
 import {
   USE_CASE_MAX_LENGTH,
   validateApiKeyRequest,
   type ApiKeyRequestErrors,
-} from '../utils/api-key-request'
-import { cx } from '../utils/cx'
-import { REQUEST_API_KEY_META } from '../data/request-api-key'
-import blogStyles from './BlogPost.module.scss'
-import styles from './RequestApiKey.module.scss'
+} from '../../utils/api-key-request'
+import { cx } from '../../utils/cx'
+import type { RequestApiKeyState } from '../../data/request-api-key'
+import styles from './RequestApiKeyDialog.module.scss'
 
 type Status = 'idle' | 'submitting' | 'success' | 'error'
 
 const GENERIC_ERROR = 'We could not send your request. Please try again in a moment.'
 
-export function RequestApiKey() {
-  useSEO(REQUEST_API_KEY_META)
+/**
+ * The API key request form as a modal dialog. Rendered by the /request-api-key route
+ * on top of the landing page; closing it navigates back to `/`.
+ */
+export function RequestApiKeyDialog() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const fromLanding = Boolean((location.state as RequestApiKeyState | null)?.fromLanding)
+
+  const closingRef = useRef(false)
+  const close = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    // Opened from `/` inside the app: step back so forward reopens it and history stays clean.
+    // Deep link or opened from another page: replace with `/` so back does not reopen it.
+    if (fromLanding) navigate(-1)
+    else navigate('/', { replace: true })
+  }, [fromLanding, navigate])
+
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const pointerDownOnBackdrop = useRef(false)
 
   const [email, setEmail] = useState('')
   const [telegram, setTelegram] = useState('')
@@ -31,6 +50,8 @@ export function RequestApiKey() {
   const emailRef = useRef<HTMLInputElement>(null)
   const telegramRef = useRef<HTMLInputElement>(null)
   const useCaseRef = useRef<HTMLTextAreaElement>(null)
+
+  useModalDialog(dialogRef, close, emailRef)
 
   const focusFirstError = (found: ApiKeyRequestErrors) => {
     if (found.email || found.contact) emailRef.current?.focus()
@@ -91,30 +112,39 @@ export function RequestApiKey() {
     ids.filter(Boolean).join(' ') || undefined
 
   return (
-    <main className={blogStyles.main}>
-      <div className={blogStyles.breadcrumbOuter}>
-        <nav className={blogStyles.breadcrumb} aria-label="Breadcrumb">
-          <a href="/" className={blogStyles.breadcrumbLink}>Home</a>
-          <span className={blogStyles.breadcrumbSep}>›</span>
-          <span className={blogStyles.breadcrumbCurrent}>Request an API key</span>
-        </nav>
-      </div>
+    <div
+      className={styles.backdrop}
+      onPointerDown={e => { pointerDownOnBackdrop.current = e.target === e.currentTarget }}
+      onClick={e => {
+        // Only a press that starts and ends on the backdrop closes, so selecting text in a
+        // field and releasing outside the dialog does not throw the form away.
+        if (pointerDownOnBackdrop.current && e.target === e.currentTarget) close()
+        pointerDownOnBackdrop.current = false
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="request-key-title"
+        aria-describedby="request-key-description"
+        tabIndex={-1}
+      >
+        <div className={styles.header}>
+          <div className={styles.iconCircle} aria-hidden="true"><KeyRound size={15} /></div>
+          <h2 id="request-key-title" className={styles.title}>Request an API key</h2>
+          <button type="button" className={styles.closeBtn} aria-label="Close" onClick={close}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
 
-      <header className={blogStyles.articleHeader}>
-        <div className={blogStyles.articleHeaderInner}>
-          <div className={blogStyles.tags}>
-            <span className={blogStyles.tag}>API access</span>
-          </div>
-          <h1 className={blogStyles.title}>Request an API key</h1>
-          <p className={blogStyles.description}>
+        <div className={styles.content}>
+          <p id="request-key-description" className={styles.description}>
             The public Resolvio API works without a key. If your project needs one, tell us how to
             reach you and we will get in touch. Keys are not issued automatically.
           </p>
-        </div>
-      </header>
 
-      <div className={styles.body}>
-        <div className={styles.bodyInner}>
           {status === 'success' ? (
             <div
               ref={successRef}
@@ -123,26 +153,23 @@ export function RequestApiKey() {
               tabIndex={-1}
             >
               <CheckCircle2 size={28} className={styles.successIcon} aria-hidden="true" />
-              <h2 className={styles.successTitle}>Request received</h2>
+              <h3 className={styles.successTitle}>Request received</h3>
               <p className={styles.successText}>
                 Thanks! We will reach out by email or Telegram soon. In the meantime, you can keep
                 using the public API.
               </p>
               <div className={styles.actions}>
-                <a href="/#playground"><Button size="sm">Try the Playground</Button></a>
+                <Button type="button" size="sm" onClick={close}>Close</Button>
                 <a href={RESOLVIO_DOCS} target="_blank" rel="noreferrer">
-                  <Button size="sm" variant="secondary">Read the Docs</Button>
+                  <Button size="sm" variant="secondary" tabIndex={-1}>Read the Docs</Button>
                 </a>
               </div>
             </div>
           ) : (
             <form className={styles.form} onSubmit={onSubmit} noValidate aria-describedby="request-key-intro">
-              <div className={styles.formHead}>
-                <div className={styles.iconCircle} aria-hidden="true"><KeyRound size={15} /></div>
-                <p id="request-key-intro" className={styles.intro}>
-                  Leave an email address, a Telegram handle, or both. At least one is required.
-                </p>
-              </div>
+              <p id="request-key-intro" className={styles.intro}>
+                Leave an email address, a Telegram handle, or both. At least one is required.
+              </p>
 
               {status === 'error' && message && (
                 <p className={styles.alert} role="alert">{message}</p>
@@ -256,6 +283,6 @@ export function RequestApiKey() {
           )}
         </div>
       </div>
-    </main>
+    </div>
   )
 }

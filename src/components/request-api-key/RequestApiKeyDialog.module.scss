@@ -1,36 +1,137 @@
-// ─── Body layout (matches the bordered column of blog and legal pages) ───────
+// ─── Backdrop ─────────────────────────────────────────────────────────────────
+// Same look as RecordPickerModal; sits above the sticky navigation and its dropdown.
 
-.body {
-  border-bottom: 1px solid $border;
-  background: $background;
-}
-
-.bodyInner {
-  max-width: $section_width;
-  margin: 0 auto;
-  padding: 48px 25px 64px;
-  border-left: 1px solid $border;
-  border-right: 1px solid $border;
-  background: $background;
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+  animation: fadeIn 0.15s ease;
 
   @media (max-width: $mobile) {
-    padding: 32px 16px 48px;
+    align-items: stretch;
+    padding: 0;
   }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0 }
+  to   { opacity: 1 }
+}
+
+// ─── Dialog ───────────────────────────────────────────────────────────────────
+
+.dialog {
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid $border;
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.14);
+  outline: none;
+  animation: slideUp 0.18s ease;
+
+  // Full-height sheet on phones so the keyboard and long errors never push content off screen.
+  @media (max-width: $mobile) {
+    max-width: none;
+    max-height: none;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(12px); opacity: 0 }
+  to   { transform: translateY(0);    opacity: 1 }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog {
+    animation: none;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid $border;
+  flex-shrink: 0;
+
+  @media (max-width: $mobile) {
+    padding: max(14px, env(safe-area-inset-top)) 16px 14px;
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.closeBtn {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid $border;
+  background: $background;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+
+  &:hover { background: $border; color: var(--text-body); }
+
+  &:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: 2px;
+  }
+}
+
+.content {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+
+  @media (max-width: $mobile) {
+    padding: 20px 16px max(24px, env(safe-area-inset-bottom));
+  }
+}
+
+.description {
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
 }
 
 // ─── Form ─────────────────────────────────────────────────────────────────────
 
 .form {
-  max-width: 680px;
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-
-.formHead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 
 .iconCircle {
@@ -47,7 +148,7 @@
 }
 
 .intro {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
   line-height: 1.6;
 }
@@ -87,7 +188,7 @@
   border-radius: 9999px;
   font-size: 0.9375rem;
   font-family: inherit;
-  background: var(--surface);
+  background: $background;
   color: var(--text-body);
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -175,14 +276,13 @@
 // ─── Success ──────────────────────────────────────────────────────────────────
 
 .success {
-  max-width: 680px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 32px;
+  padding: 28px;
   border: 1px solid $border;
   border-radius: 16px;
-  background: var(--surface);
+  background: $background;
   outline: none;
 
   @media (max-width: $mobile) {
