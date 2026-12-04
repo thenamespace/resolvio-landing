@@ -5,6 +5,7 @@ import App from './App'
 import './styles/main.scss'
 import { blogPosts } from './data/posts'
 import { getLegalDoc } from './data/legal'
+import { REQUEST_API_KEY_META, REQUEST_API_KEY_PATH } from './data/request-api-key'
 
 export function render(url: string) {
   return renderToString(
@@ -31,6 +32,7 @@ export function getPageMeta(url: string): { title: string; description: string; 
       canonical: 'https://resolvio.xyz/blog',
     }
   }
+  if (url === REQUEST_API_KEY_PATH) return REQUEST_API_KEY_META
   const legal = getLegalDoc(url.slice(1))
   if (legal) {
     return {
@@ -56,5 +58,5 @@ export function getPageMeta(url: string): { title: string; description: string; 
 }
 
 export function getAllRoutes(): string[] {
-  return ['/', '/blog', '/terms', '/privacy', ...blogPosts.map(p => `/blog/${p.slug}`)]
+  return ['/', '/blog', '/terms', '/privacy', REQUEST_API_KEY_PATH, ...blogPosts.map(p => `/blog/${p.slug}`)]
 }

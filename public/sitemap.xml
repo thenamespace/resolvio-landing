@@ -50,6 +50,12 @@
     <priority>0.3</priority>
   </url>
   <url>
+    <loc>https://resolvio.xyz/request-api-key</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
     <loc>https://resolvio.xyz/blog/what-is-ens-guide</loc>
     <lastmod>2025-03-10</lastmod>
     <changefreq>monthly</changefreq>
