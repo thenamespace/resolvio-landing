@@ -237,8 +237,8 @@ export const DevDocs = () => {
                   </div>
                 </div>
                 <p className={styles.keyNote}>
-                  Need a dedicated key for your project?{' '}
-                  <RequestApiKeyLink className={styles.keyLink}>Request an API key →</RequestApiKeyLink>
+                  Hitting rate limits?{' '}
+                  <RequestApiKeyLink className={styles.keyLink}>Request an API key</RequestApiKeyLink>.
                 </p>
               </div>
             </div>

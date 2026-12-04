@@ -56,8 +56,11 @@ test('/request-api-key keeps its own title, description and canonical URL', () =
 
 test('request links on home, blog and legal pages point to /request-api-key', () => {
   const link = /<a[^>]*href="\/request-api-key"[^>]*>/g
-  // Docs quick start, closing call to action and footer.
-  assert.equal(entry.render('/').match(link)?.length, 3)
+  // Docs quick start line and footer footnote only; none in the call to action or header.
+  const home = entry.render('/')
+  assert.equal(home.match(link)?.length, 2)
+  assert.match(home, /Hitting rate limits\?(<!-- -->)? <a[^>]*href="\/request-api-key"[^>]*>Request an API key<\/a>\./)
+  assert.match(home, /Need higher limits\? <a[^>]*href="\/request-api-key"[^>]*>Request an API key<\/a>\./)
   for (const url of ['/blog', '/privacy', '/terms']) {
     assert.equal(entry.render(url).match(link)?.length, 1, `${url} footer link`)
   }

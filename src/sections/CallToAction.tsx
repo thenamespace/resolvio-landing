@@ -1,7 +1,6 @@
 import { Button } from '../components/ui/Button'
 import sectionGraphic from '../assets/section-graphic.svg'
 import styles from './CallToAction.module.scss'
-import { RequestApiKeyLink } from '../components/request-api-key/RequestApiKeyLink'
 
 export const CallToAction = () => (
   <section className={styles.outer}>
@@ -17,7 +16,6 @@ export const CallToAction = () => (
             <div className={styles.actions}>
               <a href="#playground"><Button size="sm">Try Now</Button></a>
               <a href="#docs"><Button size="sm" variant="secondary">Read the Docs</Button></a>
-              <RequestApiKeyLink><Button size="sm" variant="outline">Request an API key</Button></RequestApiKeyLink>
             </div>
           </div>
         </div>
