@@ -1,3 +1,5 @@
+@use "../styles/forms" as *;
+
 // ─── Outer ────────────────────────────────────────────────────────────────────
 .outer {
   width: 100%;
@@ -143,21 +145,13 @@
 }
 
 .textInput {
-  width: 100%;
+  @include text-field;
   padding: 10px 16px;
-  border: 1px solid $border;
   border-radius: 9999px;
   font-size: 0.875rem;
-  font-family: inherit;
   background: $background;
-  color: var(--text-body);
-  outline: none;
   margin-bottom: 12px;
-  transition: border-color 0.2s ease;
-
-  &:focus {
-    border-color: $primary;
-  }
+  @include text-field-focus;
 
   &::placeholder {
     color: var(--text-subtle);
@@ -165,23 +159,16 @@
 }
 
 .reverseTextarea {
-  width: 100%;
+  @include text-field;
   padding: 10px 14px;
-  border: 1px solid $border;
   border-radius: 10px;
   font-size: 0.8rem;
   font-family: 'Menlo', 'Monaco', 'Consolas', monospace;
   background: var(--surface);
-  color: var(--text-body);
-  outline: none;
   resize: vertical;
   line-height: 1.7;
   margin-bottom: 12px;
-  transition: border-color 0.2s ease;
-
-  &:focus {
-    border-color: $primary;
-  }
+  @include text-field-focus;
 
   &::placeholder {
     color: #ccc;

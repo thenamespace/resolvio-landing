@@ -1,0 +1,326 @@
+@use "../../styles/forms" as *;
+
+// ─── Backdrop ─────────────────────────────────────────────────────────────────
+// Same look as RecordPickerModal; sits above the sticky navigation and its dropdown.
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+  animation: fadeIn 0.15s ease;
+
+  @media (max-width: $mobile) {
+    align-items: stretch;
+    padding: 0;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0 }
+  to   { opacity: 1 }
+}
+
+// ─── Dialog ───────────────────────────────────────────────────────────────────
+
+.dialog {
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid $border;
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.14);
+  outline: none;
+  animation: slideUp 0.18s ease;
+
+  // Full-height sheet on phones so the keyboard and long errors never push content off screen.
+  @media (max-width: $mobile) {
+    max-width: none;
+    max-height: none;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(12px); opacity: 0 }
+  to   { transform: translateY(0);    opacity: 1 }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog {
+    animation: none;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid $border;
+  flex-shrink: 0;
+
+  @media (max-width: $mobile) {
+    padding: max(14px, env(safe-area-inset-top)) 16px 14px;
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.closeBtn {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid $border;
+  background: $background;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+
+  &:hover { background: $border; color: var(--text-body); }
+
+  &:focus-visible {
+    outline: 2px solid $primary;
+    outline-offset: 2px;
+  }
+}
+
+.content {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+
+  @media (max-width: $mobile) {
+    padding: 20px 16px max(24px, env(safe-area-inset-bottom));
+  }
+}
+
+.description {
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+// ─── Form ─────────────────────────────────────────────────────────────────────
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.iconCircle {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 1px solid $border;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $primary;
+  background: var(--surface);
+}
+
+.intro {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+
+  @media (max-width: $mobile) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+// Same field look as the playground (TryItNow.module.scss .textInput / .reverseTextarea),
+// via the shared text-field mixin. Rounded rectangle like the playground textarea for
+// every field, so single-line inputs and the textarea read as one form.
+.input {
+  @include text-field;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  background: $background;
+  @include text-field-focus;
+
+  &::placeholder {
+    color: var(--text-subtle);
+  }
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.7;
+}
+
+.inputInvalid,
+.inputInvalid:focus {
+  border-color: var(--error-text);
+}
+
+.hint {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.fieldError {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--error-text);
+}
+
+.alert {
+  font-size: 0.875rem;
+  color: var(--error-text);
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.submitRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.privacy {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  flex: 1 1 240px;
+
+  a {
+    color: $primary;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  }
+}
+
+// Google allows hiding the floating reCAPTCHA badge only when this notice is shown
+// in the user flow. The badge exists only after the dialog loads reCAPTCHA, and the
+// notice renders whenever a site key is configured, so the two always go together.
+.recaptchaNotice {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover {
+      color: var(--text-secondary);
+    }
+  }
+}
+
+:global(.grecaptcha-badge) {
+  visibility: hidden;
+}
+
+// ─── Success ──────────────────────────────────────────────────────────────────
+
+.success {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid $border;
+  border-radius: 16px;
+  background: $background;
+  outline: none;
+
+  @media (max-width: $mobile) {
+    padding: 24px;
+  }
+}
+
+.successIcon {
+  color: $primary;
+}
+
+.successTitle {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.successText {
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}

@@ -4,6 +4,7 @@ import logo from '../assets/logo.svg'
 import logoWhite from '../assets/logo-w.svg'
 import styles from './Footer.module.scss'
 import { useTheme } from '../hooks/useTheme'
+import { RequestApiKeyLink } from '../components/request-api-key/RequestApiKeyLink'
 
 const PRODUCT_LINKS = [
   { label: 'Resolvio Playground',     href: '#playground' },
@@ -90,7 +91,12 @@ export const Footer = () => {
 
       {/* Bottom bar */}
       <div className={styles.bottomBar}>
-        <span className={styles.copyright}>© {new Date().getFullYear()} Resolvio. All rights reserved.</span>
+        <div className={styles.bottomStart}>
+          <span className={styles.copyright}>© {new Date().getFullYear()} Resolvio. All rights reserved.</span>
+          <p className={styles.keyNote}>
+            Need higher limits? <RequestApiKeyLink>Request an API key</RequestApiKeyLink>.
+          </p>
+        </div>
         <nav className={styles.legal} aria-label="Legal">
           <a href="/terms" className={styles.legalLink}>Terms of Service</a>
           <span className={styles.divider}>·</span>

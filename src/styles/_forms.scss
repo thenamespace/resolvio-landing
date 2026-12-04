@@ -1,0 +1,22 @@
+@use "variables" as *;
+
+// ─── Text fields ──────────────────────────────────────────────────────────────
+// Shared base for text inputs and textareas: playground inputs (TryItNow) and the
+// API key request dialog. Each caller sets its own radius, padding, size, background
+// and placeholder colour on top of this, then includes text-field-focus.
+
+@mixin text-field {
+  width: 100%;
+  border: 1px solid $border;
+  font-family: inherit;
+  color: var(--text-body);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+// Include after the caller's own declarations so the rule is not split.
+@mixin text-field-focus {
+  &:focus {
+    border-color: $primary;
+  }
+}
