@@ -10,10 +10,20 @@ import { validateApiKeyRequest as validateInBrowser } from '../src/utils/api-key
 
 const WEBHOOK = 'https://discord.com/api/webhooks/123/secret-token'
 const ENDPOINT = 'https://resolvio.xyz/api/request-api-key'
+const SITEVERIFY = 'https://www.google.com/recaptcha/api/siteverify'
+const SECRET = 'test-recaptcha-secret-value'
+const TOKEN = '03AFcWeA-test_token-' + 'x'.repeat(400)
 let ipCounter = 0
 
-const post = (body, { headers = {}, method = 'POST' } = {}) =>
-  handler.fetch(
+// Every request carries a well-formed token unless the test says otherwise.
+const withToken = (body) =>
+  typeof body === 'object' && body !== null && !Array.isArray(body) && !('recaptchaToken' in body)
+    ? { ...body, recaptchaToken: TOKEN }
+    : body
+
+const post = (input, { headers = {}, method = 'POST' } = {}) => {
+  const body = withToken(input)
+  return handler.fetch(
     new Request(ENDPOINT, {
       method,
       headers: {
@@ -24,18 +34,39 @@ const post = (body, { headers = {}, method = 'POST' } = {}) =>
       body: method === 'GET' || method === 'HEAD' ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     }),
   )
+}
+
+const googleOk = (overrides = {}) => ({
+  success: true,
+  score: 0.9,
+  action: 'request_api_key',
+  hostname: 'resolvio.xyz',
+  challenge_ts: new Date(Date.now() - 5000).toISOString(),
+  ...overrides,
+})
 
 let discordCalls
 let discordResponse
-let savedWebhook
+let googleCalls
+let googleResponse
+const ENV_KEYS = ['DISCORD_WEBHOOK_URL', 'RECAPTCHA_SECRET_KEY', 'RECAPTCHA_MIN_SCORE', 'RECAPTCHA_ALLOWED_HOSTNAMES']
+let savedEnv
 
 beforeEach((t) => {
-  savedWebhook = process.env.DISCORD_WEBHOOK_URL
+  savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]))
+  for (const key of ENV_KEYS) delete process.env[key]
   process.env.DISCORD_WEBHOOK_URL = WEBHOOK
+  process.env.RECAPTCHA_SECRET_KEY = SECRET
   resetThrottle()
   discordCalls = []
   discordResponse = () => new Response(null, { status: 204 })
+  googleCalls = []
+  googleResponse = () => Response.json(googleOk())
   t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (String(url) === SITEVERIFY) {
+      googleCalls.push({ url: String(url), init, params: new URLSearchParams(String(init.body)) })
+      return googleResponse()
+    }
     discordCalls.push({ url: String(url), init, body: JSON.parse(init.body) })
     return discordResponse()
   })
@@ -44,9 +75,14 @@ beforeEach((t) => {
 })
 
 afterEach(() => {
-  if (savedWebhook === undefined) delete process.env.DISCORD_WEBHOOK_URL
-  else process.env.DISCORD_WEBHOOK_URL = savedWebhook
+  for (const key of ENV_KEYS) {
+    if (savedEnv[key] === undefined) delete process.env[key]
+    else process.env[key] = savedEnv[key]
+  }
 })
+
+const logged = () =>
+  [...console.error.mock.calls, ...console.warn.mock.calls].map((call) => call.arguments.join(' ')).join('\n')
 
 // ─── Validation (shared rules) ───────────────────────────────────────────────
 
@@ -69,6 +105,9 @@ const validationCases = [
   [{ email: 'dev@example.com', useCase: 'x'.repeat(501) }, { ok: false, fields: ['useCase'] }],
   [{ email: 'dev@example.com', useCase: 'x'.repeat(500) }, { ok: true, value: { email: 'dev@example.com', telegram: '', useCase: 'x'.repeat(500) } }],
   [{ email: 42 }, { ok: false, fields: ['email'] }],
+  // The reCAPTCHA token is checked by the function, not by field validation.
+  [{ email: 'dev@example.com', recaptchaToken: 'abc' }, { ok: true, value: { email: 'dev@example.com', telegram: '', useCase: '' } }],
+  [{ email: 'dev@example.com', recaptchaToken: 42 }, { ok: true, value: { email: 'dev@example.com', telegram: '', useCase: '' } }],
 ]
 
 for (const [name, validate] of [['server', validateOnServer], ['browser', validateInBrowser]]) {
@@ -117,6 +156,14 @@ test('Discord payload disables all mentions and contains the request details', (
   assert.ok(payload.content.length <= 2000)
 })
 
+test('Discord payload shows the reCAPTCHA score with two decimals', () => {
+  const payload = buildDiscordPayload(
+    { email: 'dev@example.com', telegram: '', useCase: '' },
+    { time: new Date('2026-12-04T10:20:30Z'), score: 0.7 },
+  )
+  assert.match(payload.content, /\*\*reCAPTCHA score:\*\* 0\.70/)
+})
+
 // ─── Handler ─────────────────────────────────────────────────────────────────
 
 test('valid request is forwarded to the Discord webhook with mentions disabled', async () => {
@@ -145,10 +192,16 @@ test('country header is omitted when absent or malformed and the IP is never sen
   assert.doesNotMatch(discordCalls[0].body.content, /203\.0\.113|10\.0\.0\.1/)
 })
 
-test('filled honeypot returns success without contacting Discord', async () => {
-  const res = await post({ email: 'bot@example.com', website: 'https://spam.example' })
-  assert.equal(res.status, 200)
-  assert.deepEqual(await res.json(), { ok: true })
+test('filled honeypot returns success without contacting Google or Discord', async () => {
+  for (const body of [
+    { email: 'bot@example.com', website: 'https://spam.example' },
+    { email: 'bot@example.com', website: 'x', recaptchaToken: undefined },
+  ]) {
+    const res = await post(body)
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { ok: true })
+  }
+  assert.equal(googleCalls.length, 0)
   assert.equal(discordCalls.length, 0)
 })
 
@@ -177,6 +230,7 @@ test('missing webhook env var returns a generic 503 and logs server-side', async
   const body = await res.json()
   assert.equal(body.ok, false)
   assert.doesNotMatch(JSON.stringify(body), /DISCORD|webhook/i)
+  assert.equal(googleCalls.length, 0, 'no assessment is spent when the request cannot be delivered')
   assert.equal(discordCalls.length, 0)
   assert.ok(console.error.mock.callCount() >= 1)
 })
@@ -199,8 +253,8 @@ test('non-JSON content types return 415', async () => {
   assert.equal(ok.status, 200)
 })
 
-test('bodies over 4 KB are rejected with 413', async () => {
-  const res = await post({ email: 'dev@example.com', useCase: 'x'.repeat(5000) })
+test('bodies over 8 KB are rejected with 413', async () => {
+  const res = await post({ email: 'dev@example.com', useCase: 'x'.repeat(9000) })
   assert.equal(res.status, 413)
   assert.equal(discordCalls.length, 0)
 })
@@ -228,4 +282,140 @@ test('repeated requests from one IP are throttled', async () => {
   assert.deepEqual(statuses.slice(0, 5), [200, 200, 200, 200, 200])
   assert.equal(statuses[6], 429)
   assert.equal((await post({ email: 'dev@example.com' }, { headers: { 'x-forwarded-for': '198.51.100.8' } })).status, 200)
+})
+
+// ─── reCAPTCHA v3 ────────────────────────────────────────────────────────────
+
+const GENERIC_VERIFY = /couldn.t verify the request/i
+
+test('a passing token is verified with Google before Discord and the score is sent', async () => {
+  googleResponse = () => Response.json(googleOk({ score: 0.734 }))
+  const res = await post({ email: 'dev@example.com' })
+  assert.equal(res.status, 200)
+  assert.equal(googleCalls.length, 1)
+  const [call] = googleCalls
+  assert.equal(call.init.method, 'POST')
+  assert.match(new Headers(call.init.headers).get('content-type'), /^application\/x-www-form-urlencoded/)
+  assert.equal(call.params.get('secret'), SECRET)
+  assert.equal(call.params.get('response'), TOKEN)
+  assert.ok(call.init.signal instanceof AbortSignal, 'siteverify call has a timeout signal')
+  assert.equal(discordCalls.length, 1)
+  assert.match(discordCalls[0].body.content, /reCAPTCHA score:\*\* 0\.73/)
+  assert.doesNotMatch(discordCalls[0].body.content, new RegExp(SECRET))
+})
+
+const rejections = [
+  ['a low score', () => googleOk({ score: 0.3 })],
+  ['a score just under the threshold', () => googleOk({ score: 0.49 })],
+  ['a missing score', () => googleOk({ score: undefined })],
+  ['the wrong action', () => googleOk({ action: 'login' })],
+  ['the wrong hostname', () => googleOk({ hostname: 'evil.example' })],
+  ['a stale challenge_ts', () => googleOk({ challenge_ts: new Date(Date.now() - 3 * 60 * 1000).toISOString() })],
+  ['an unparseable challenge_ts', () => googleOk({ challenge_ts: 'yesterday' })],
+  ['success:false with error codes', () => ({ success: false, 'error-codes': ['timeout-or-duplicate'] })],
+]
+
+for (const [name, response] of rejections) {
+  test(`verification with ${name} returns a generic 403 and never reaches Discord`, async () => {
+    googleResponse = () => Response.json(response())
+    const res = await post({ email: 'dev@example.com' })
+    assert.equal(res.status, 403)
+    const body = await res.json()
+    assert.equal(body.ok, false)
+    assert.match(body.error, GENERIC_VERIFY)
+    assert.doesNotMatch(JSON.stringify(body), /score|hostname|action|timeout-or-duplicate|evil|login/i)
+    assert.equal(googleCalls.length, 1)
+    assert.equal(discordCalls.length, 0)
+  })
+}
+
+test('success:false logs only the error codes server-side', async () => {
+  googleResponse = () => Response.json({ success: false, 'error-codes': ['invalid-input-response'], hostname: 'x' })
+  await post({ email: 'dev@example.com' })
+  assert.match(logged(), /invalid-input-response/)
+  assert.doesNotMatch(logged(), new RegExp(SECRET))
+  assert.doesNotMatch(logged(), new RegExp(TOKEN))
+})
+
+test('a low score is logged with the score and no secret or token', async () => {
+  googleResponse = () => Response.json(googleOk({ score: 0.1 }))
+  await post({ email: 'dev@example.com' })
+  assert.match(logged(), /0\.10/)
+  assert.doesNotMatch(logged(), new RegExp(SECRET))
+  assert.doesNotMatch(logged(), new RegExp(TOKEN))
+})
+
+test('the score threshold and hostname allowlist come from env vars', async () => {
+  process.env.RECAPTCHA_MIN_SCORE = '0.8'
+  googleResponse = () => Response.json(googleOk({ score: 0.7 }))
+  assert.equal((await post({ email: 'dev@example.com' })).status, 403)
+  googleResponse = () => Response.json(googleOk({ score: 0.8 }))
+  assert.equal((await post({ email: 'dev@example.com' })).status, 200)
+
+  delete process.env.RECAPTCHA_MIN_SCORE
+  process.env.RECAPTCHA_ALLOWED_HOSTNAMES = ' preview.example.app , localhost '
+  googleResponse = () => Response.json(googleOk({ hostname: 'localhost' }))
+  assert.equal((await post({ email: 'dev@example.com' })).status, 200)
+  googleResponse = () => Response.json(googleOk({ hostname: 'resolvio.xyz' }))
+  assert.equal((await post({ email: 'dev@example.com' })).status, 403)
+})
+
+test('the default allowlist accepts resolvio.xyz and www.resolvio.xyz only', async () => {
+  for (const [hostname, status] of [['resolvio.xyz', 200], ['www.resolvio.xyz', 200], ['WWW.Resolvio.xyz', 200], ['resolvio.xyz.evil.example', 403]]) {
+    googleResponse = () => Response.json(googleOk({ hostname }))
+    assert.equal((await post({ email: 'dev@example.com' })).status, status, hostname)
+  }
+})
+
+test('an invalid RECAPTCHA_MIN_SCORE falls back to 0.5', async () => {
+  process.env.RECAPTCHA_MIN_SCORE = 'banana'
+  googleResponse = () => Response.json(googleOk({ score: 0.4 }))
+  assert.equal((await post({ email: 'dev@example.com' })).status, 403)
+  googleResponse = () => Response.json(googleOk({ score: 0.5 }))
+  assert.equal((await post({ email: 'dev@example.com' })).status, 200)
+})
+
+test('Google unreachable, timing out, non-200 or returning junk gives 503', async () => {
+  const failures = [
+    () => new Response('oops', { status: 500 }),
+    () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError') },
+    () => { throw new TypeError('fetch failed') },
+    () => new Response('<html>not json</html>', { status: 200 }),
+    () => Response.json(['not', 'an', 'object']),
+  ]
+  for (const failure of failures) {
+    googleResponse = failure
+    const res = await post({ email: 'dev@example.com' })
+    assert.equal(res.status, 503)
+    const text = await res.text()
+    assert.doesNotMatch(text, /google|siteverify|recaptcha|timeout|500/i)
+  }
+  assert.equal(discordCalls.length, 0)
+})
+
+test('a missing or malformed token returns 400 without calling Google or Discord', async () => {
+  for (const recaptchaToken of [undefined, '', 42, null, 'short', 'has spaces in it but is long enough to pass length', 'x'.repeat(5000)]) {
+    const res = await post({ email: 'dev@example.com', recaptchaToken })
+    assert.ok([400, 413].includes(res.status), String(recaptchaToken).slice(0, 20))
+    if (res.status === 400) assert.match((await res.json()).error, GENERIC_VERIFY)
+  }
+  assert.equal(googleCalls.length, 0)
+  assert.equal(discordCalls.length, 0)
+})
+
+test('field errors are reported before the token is checked', async () => {
+  const res = await post({ email: 'nope', recaptchaToken: undefined })
+  assert.equal(res.status, 400)
+  assert.ok((await res.json()).fields.email)
+  assert.equal(googleCalls.length, 0)
+})
+
+test('a missing secret returns 503, logs server-side and makes no calls', async () => {
+  delete process.env.RECAPTCHA_SECRET_KEY
+  const res = await post({ email: 'dev@example.com' })
+  assert.equal(res.status, 503)
+  assert.doesNotMatch(await res.text(), /RECAPTCHA|secret/i)
+  assert.match(logged(), /RECAPTCHA_SECRET_KEY/)
+  assert.equal(googleCalls.length, 0)
+  assert.equal(discordCalls.length, 0)
 })
